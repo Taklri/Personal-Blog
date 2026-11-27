@@ -1,8 +1,8 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy import text
-from sqlmodel import Session, SQLModel
+from sqlmodel import Session, SQLModel, select
 
 from backend.db import engine, get_session
 from backend.models import Post, PostCreate
@@ -31,4 +31,17 @@ def create_post(data: PostCreate, session: Session = Depends(get_session)):
     session.add(post)
     session.commit()
     session.refresh(post)
+    return post
+
+@app.get("/posts", response_model=list[Post])
+def list_posts(session: Session = Depends(get_session)):
+    posts = session.exec(select(Post)).all()
+    return posts
+
+@app.get("/posts/{slug}", response_model=Post)
+def get_post(slug: str, session: Session = Depends(get_session)):
+    post = session.exec(select(Post).where(Post.slug == slug)).first()
+    
+    if post is None:
+        raise HTTPException(status_code=404, detail="Post not found")
     return post
