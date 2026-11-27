@@ -19,3 +19,9 @@ class PostCreate(SQLModel):
     slug: str
     content: str
     published: bool = False
+
+class PostUpdate(SQLModel):
+    title: str | None = None
+    slug: str | None = None
+    content: str | None = None
+    published: bool | None = None
