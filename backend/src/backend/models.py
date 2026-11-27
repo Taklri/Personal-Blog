@@ -13,3 +13,9 @@ class Post(SQLModel, table=True):
         default_factory=lambda: datetime.now(UTC),
         sa_type=DateTime(timezone=True),
     )
+    
+class PostCreate(SQLModel):
+    title: str
+    slug: str
+    content: str
+    published: bool = False
