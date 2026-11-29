@@ -14,9 +14,9 @@ class Post(SQLModel, table=True):
         sa_type=DateTime(timezone=True),
     )
     
-class PostCreate(SQLModel):
+class PostCreate(SQLModel): 
     title: str
-    slug: str
+    slug: str | None = None
     content: str
     published: bool = False
 
