@@ -6,7 +6,18 @@ from backend.routers import posts
 
 from backend.db import get_session
 
+from fastapi.middleware.cors import CORSMiddleware
+from backend.config import settings
+
 app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Content-Type", "X-API-Key"],
+)
+
 app.include_router(posts.router)
 
 
