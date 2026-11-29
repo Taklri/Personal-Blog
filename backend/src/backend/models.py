@@ -16,12 +16,10 @@ class Post(SQLModel, table=True):
     
 class PostCreate(SQLModel): 
     title: str
-    slug: str | None = None
     content: str
     published: bool = False
 
 class PostUpdate(SQLModel):
     title: str | None = None
-    slug: str | None = None
     content: str | None = None
     published: bool | None = None
