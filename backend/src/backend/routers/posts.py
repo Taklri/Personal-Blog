@@ -2,6 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
+from datetime import UTC, datetime
+
 from backend.auth import require_admin
 from backend.db import get_session
 from backend.models import Post, PostCreate, PostUpdate
@@ -75,6 +77,7 @@ def update_post(post_id: int, data: PostUpdate, session: Session = Depends(get_s
     
     changes = data.model_dump(exclude_unset=True)
     post.sqlmodel_update(changes)
+    post.updated_at = datetime.now(UTC)
     
     session.add(post)
     try:
