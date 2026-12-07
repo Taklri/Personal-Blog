@@ -2,7 +2,7 @@ from fastapi import Depends, FastAPI
 from sqlalchemy import text
 from sqlmodel import Session
 
-from backend.routers import posts
+from backend.routers import posts, categories
 
 from backend.db import get_session
 
@@ -19,7 +19,7 @@ app.add_middleware(
 )
 
 app.include_router(posts.router)
-
+app.include_router(categories.router)
 
 @app.get("/")
 def home():

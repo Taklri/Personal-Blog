@@ -6,6 +6,7 @@ from sqlmodel import Session, SQLModel, create_engine
 from backend.config import settings
 from backend.db import get_session
 from backend.main import app
+from backend.models import Category, CategorySlug
 
 
 @pytest.fixture
@@ -17,6 +18,9 @@ def session():
     )
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
+        for slug in CategorySlug:
+            session.add(Category(name=slug.value.title(), slug=slug.value))
+        session.commit()
         yield session
 
 
