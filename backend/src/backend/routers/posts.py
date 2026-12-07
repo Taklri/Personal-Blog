@@ -1,12 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
-from datetime import UTC, datetime
-
 from backend.auth import require_admin
+from backend.config import settings
 from backend.db import get_session
 from backend.models import Post, PostCreate, PostRead, PostUpdate, Category, CategorySlug
+from backend.storage import Storage, detect_image_type, get_optional_storage, get_storage
 from backend.utils import slugify
 
 router = APIRouter(prefix="/posts", tags=["posts"])
@@ -32,7 +34,7 @@ def create_post(data: PostCreate, session: Session = Depends(get_session)):
         session.commit()
     except IntegrityError:
         session.rollback()
-        raise HTTPException(status_code=409, detail="A post with this slug already exist")
+        raise HTTPException(status_code=409, detail="A post with this slug already exists")
     session.refresh(post)
     return post
 
@@ -89,18 +91,72 @@ def update_post(post_id: int, data: PostUpdate, session: Session = Depends(get_s
     post.updated_at = datetime.now(UTC)
     
     session.add(post)
-    try:
-        session.commit()
-    except IntegrityError:
-        session.rollback()
-        raise HTTPException(status_code=409, detail="A post with this slug already exist")
+    session.commit()
     session.refresh(post)
     return post
 
 @router.delete("/{post_id}", status_code=204, dependencies=[Depends(require_admin)])
-def delete_post(post_id: int, session: Session = Depends(get_session)):
+def delete_post(
+    post_id: int,
+    session: Session = Depends(get_session),
+    storage: Storage | None = Depends(get_optional_storage),
+):
     post = session.get(Post, post_id)
     if post is None:
         raise HTTPException(status_code=404, detail="Post not found")
+    cover_image_url = post.cover_image_url
     session.delete(post)
     session.commit()
+    if cover_image_url and storage:
+        storage.delete(cover_image_url)
+
+
+@router.put("/{post_id}/cover", response_model=PostRead, dependencies=[Depends(require_admin)])
+def upload_cover(
+    post_id: int,
+    file: UploadFile,
+    session: Session = Depends(get_session),
+    storage: Storage = Depends(get_storage),
+):
+    """Upload (or replace) a post's cover image. Send it as multipart form field "file"."""
+    post = session.get(Post, post_id)
+    if post is None:
+        raise HTTPException(status_code=404, detail="Post not found")
+
+    data = file.file.read(settings.max_cover_bytes + 1)
+    if len(data) > settings.max_cover_bytes:
+        raise HTTPException(status_code=413, detail="Image is larger than 5 MB")
+    image_type = detect_image_type(data)
+    if image_type is None:
+        raise HTTPException(status_code=415, detail="Cover must be a JPEG, PNG or WebP image")
+
+    old_cover_url = post.cover_image_url
+    post.cover_image_url = storage.upload(data, *image_type)
+    post.updated_at = datetime.now(UTC)
+    session.add(post)
+    session.commit()
+    session.refresh(post)
+    if old_cover_url:
+        storage.delete(old_cover_url)
+    return post
+
+
+@router.delete("/{post_id}/cover", response_model=PostRead, dependencies=[Depends(require_admin)])
+def remove_cover(
+    post_id: int,
+    session: Session = Depends(get_session),
+    storage: Storage | None = Depends(get_optional_storage),
+):
+    """Remove a post's cover image."""
+    post = session.get(Post, post_id)
+    if post is None:
+        raise HTTPException(status_code=404, detail="Post not found")
+    old_cover_url = post.cover_image_url
+    post.cover_image_url = None
+    post.updated_at = datetime.now(UTC)
+    session.add(post)
+    session.commit()
+    session.refresh(post)
+    if old_cover_url and storage:
+        storage.delete(old_cover_url)
+    return post

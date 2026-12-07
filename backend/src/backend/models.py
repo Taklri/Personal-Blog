@@ -1,8 +1,11 @@
 from datetime import UTC, datetime
+from enum import Enum
 
+from pydantic import computed_field
 from sqlalchemy import DateTime
 from sqlmodel import Field, SQLModel, Relationship
-from enum import Enum
+
+from backend.config import settings
 
 class CategorySlug(str, Enum):
     personal = "personal"
@@ -34,6 +37,7 @@ class Post(SQLModel, table=True):
     updated_at: datetime | None = Field(
         default=None, sa_type=DateTime(timezone=True)
     )
+    cover_image_url: str | None = None
     categories: list[Category] = Relationship(back_populates="posts", link_model=PostCategoryLink)
     
 
@@ -49,8 +53,15 @@ class PostRead(SQLModel):
     published: bool
     created_at: datetime
     updated_at: datetime | None
+    cover_image_url: str | None = None
     categories: list[CategoryRead] = []
-    
+
+    @computed_field
+    @property
+    def share_url(self) -> str:
+        """Public link to this post on the frontend, ready to copy or share."""
+        return f"{settings.site_url.rstrip('/')}/posts/{self.slug}"
+
 class PostCreate(SQLModel): 
     title: str
     content: str
